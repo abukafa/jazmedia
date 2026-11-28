@@ -149,11 +149,16 @@ export default function AdminDashboard({ currentUserId }: AdminDashboardProps) {
               className="bg-white border border-slate-100 rounded-xl p-3 flex items-center justify-between shadow-sm"
             >
               <div className="flex items-center gap-3">
-                <img
-                  src={user.image ? getDirectMediaUrl(user.image, "image") : "/no-photo.png"}
-                  alt={user.name}
-                  className="w-10 h-10 rounded-full bg-slate-100 object-cover"
-                />
+                <Avatar className="w-10 h-10 border border-slate-100">
+                  <AvatarImage
+                    src={user.image ? getDirectMediaUrl(user.image, "image") : "/no-photo.png"}
+                    alt={user.name}
+                    className="object-cover"
+                  />
+                  <AvatarFallback className="bg-slate-100 text-slate-700 text-xs font-semibold">
+                    {getInitials(user.name)}
+                  </AvatarFallback>
+                </Avatar>
                 <div>
                   <p className="text-sm font-bold text-slate-900">
                     {user.name}
@@ -176,6 +181,7 @@ export default function AdminDashboard({ currentUserId }: AdminDashboardProps) {
                         : "bg-slate-100 text-slate-700"
                   }`}
                 >
+                  <option value="student">Student</option>
                   <option value="member">Member</option>
                   <option value="mentor">Mentor</option>
                   <option value="admin">Admin</option>

@@ -94,12 +94,20 @@ export function ProjectManager({
     e.preventDefault();
     setIsSubmitting(true);
     const formData = new FormData(e.currentTarget);
+    const payload = {
+      title: String(formData.get("title") || "").trim(),
+      description: String(formData.get("description") || "").trim(),
+      status: selectedStatus || "active",
+      mentorId: selectedMentor === "none" ? "" : selectedMentor,
+      projectManagerId: selectedPM === "none" ? "" : selectedPM,
+    };
 
     let res;
     if (editingProject) {
-      res = await updateProject(editingProject.id, formData);
+      const pid = editingProject.id || editingProject._id || editingProject.numeric_id;
+      res = await updateProject(pid, payload);
     } else {
-      res = await createProject(formData);
+      res = await createProject(payload);
     }
 
     if (res.success) {

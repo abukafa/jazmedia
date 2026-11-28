@@ -132,9 +132,13 @@ export async function getAllProjects(page = 1, limit = 5): Promise<{
   }
 }
 
-export async function createProject(formData: FormData) {
+export async function createProject(data: FormData | Record<string, any>) {
   try {
-    const res = await apiClient.post("/media/projects", formData);
+    let payload = data;
+    if (typeof FormData !== "undefined" && data instanceof FormData) {
+      payload = Object.fromEntries(data.entries());
+    }
+    const res = await apiClient.post("/media/projects", payload);
     revalidatePath("/profile");
     return { success: true, ...res };
   } catch (err: any) {
@@ -142,9 +146,13 @@ export async function createProject(formData: FormData) {
   }
 }
 
-export async function updateProject(projectId: string, formData: FormData) {
+export async function updateProject(projectId: string | number, data: FormData | Record<string, any>) {
   try {
-    const res = await apiClient.put(`/media/projects/${projectId}`, formData);
+    let payload = data;
+    if (typeof FormData !== "undefined" && data instanceof FormData) {
+      payload = Object.fromEntries(data.entries());
+    }
+    const res = await apiClient.put(`/media/projects/${projectId}`, payload);
     revalidatePath("/profile");
     return { success: true, ...res };
   } catch (err: any) {

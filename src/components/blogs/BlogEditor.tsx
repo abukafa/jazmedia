@@ -159,7 +159,7 @@ export default function BlogEditor({
   );
 
   return (
-    <div className="border border-slate-200/80 rounded-3xl overflow-hidden bg-white shadow-sm transition-all focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500">
+    <div className="border border-slate-200/80 rounded-3xl bg-white shadow-sm transition-all focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500">
       {/* Hidden File Input for Image Upload */}
       <input
         type="file"
@@ -169,8 +169,8 @@ export default function BlogEditor({
         className="hidden"
       />
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 p-2 bg-slate-50/80 border-b border-slate-200/70">
+      {/* Sticky Toolbar on scroll */}
+      <div className="sticky top-16 z-20 flex flex-wrap items-center gap-1 p-2 bg-slate-50/95 backdrop-blur-md border-b border-slate-200/80 rounded-t-3xl shadow-sm">
         <ToolbarButton
           onClick={() => editor.chain().focus().toggleBold().run()}
           isActive={editor.isActive("bold")}
@@ -303,7 +303,7 @@ export default function BlogEditor({
       </div>
 
       {/* Editor Content Area */}
-      <div className="bg-white">
+      <div className="bg-white rounded-b-3xl">
         <EditorContent editor={editor} />
       </div>
     </div>

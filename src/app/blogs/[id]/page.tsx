@@ -165,10 +165,11 @@ export default function BlogDetailPage() {
       blog.content.includes("<ul>") ||
       blog.content.includes("<img"));
 
-  const canEdit =
+  const canEdit = Boolean(
     session?.user &&
-    (String((session.user as any)?.id) === String(blog?.authorId) ||
-      Number((session.user as any)?.roleNumber ?? (session.user as any)?.role ?? 0) >= 3);
+    blog?.authorId &&
+    String((session.user as any)?.id) === String(blog.authorId)
+  );
 
   const authorProfileLink = blog?.teacher_id
     ? `/teachers/${blog.teacher_id}`

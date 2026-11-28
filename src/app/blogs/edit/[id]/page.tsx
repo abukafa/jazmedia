@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   ArrowLeft,
   Send,
@@ -31,8 +32,11 @@ export default function EditBlogPage() {
   const router = useRouter();
   const params = useParams();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const { data: session, status } = useSession();
 
   const [isLoading, setIsLoading] = useState(true);
+  const [blogAuthorId, setBlogAuthorId] = useState<string | null>(null);
+  const [isAuthor, setIsAuthor] = useState<boolean | null>(null);
   const [title, setTitle] = useState("");
   const [readTime, setReadTime] = useState("3 menit baca");
   const [excerpt, setExcerpt] = useState("");
@@ -50,11 +54,38 @@ export default function EditBlogPage() {
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
+    if (status === "unauthenticated") {
+      router.push("/login");
+    }
+  }, [status, router]);
+
+  useEffect(() => {
+    if (session?.user && blogAuthorId) {
+      if (String((session.user as any)?.id) !== String(blogAuthorId)) {
+        setIsAuthor(false);
+      } else {
+        setIsAuthor(true);
+      }
+    }
+  }, [session, blogAuthorId]);
+
+  useEffect(() => {
     async function fetchDetail() {
       if (!id) return;
       setIsLoading(true);
       const res = await getBlogById(id);
       if (res && res.data) {
+        setBlogAuthorId(res.data.authorId ? String(res.data.authorId) : null);
+        if (session?.user && res.data.authorId) {
+          if (String((session.user as any)?.id) !== String(res.data.authorId)) {
+            setIsAuthor(false);
+            setIsLoading(false);
+            return;
+          } else {
+            setIsAuthor(true);
+          }
+        }
+
         setTitle(res.data.title || "");
         setReadTime(res.data.readTime || "3 menit baca");
         setExcerpt(res.data.excerpt || "");
@@ -77,7 +108,7 @@ export default function EditBlogPage() {
     }
 
     fetchDetail();
-  }, [id]);
+  }, [id, session]);
 
   // Close category dropdown when clicking outside
   useEffect(() => {
@@ -175,11 +206,33 @@ export default function EditBlogPage() {
     }
   };
 
-  if (isLoading) {
+  if (status === "loading" || isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-slate-400">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
         <p className="text-sm font-semibold">Memuat artikel...</p>
+      </div>
+    );
+  }
+
+  if (isAuthor === false) {
+    return (
+      <div className="min-h-screen bg-[#f4f7fb] flex flex-col items-center justify-center p-4 gap-3 text-center">
+        <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center font-bold text-xl mb-1">
+          !
+        </div>
+        <p className="text-slate-800 font-bold text-base">
+          Akses Ditolak
+        </p>
+        <p className="text-slate-500 text-xs max-w-sm leading-relaxed">
+          Fitur edit artikel dan ganti cover hanya dapat diakses oleh penulis artikel ini.
+        </p>
+        <button
+          onClick={() => router.push(`/blogs/${id}`)}
+          className="mt-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow-sm"
+        >
+          Kembali ke Artikel
+        </button>
       </div>
     );
   }

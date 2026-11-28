@@ -145,11 +145,16 @@ export async function deleteBlog(id: string) {
   }
 }
 
-export async function updateBlog(id: string, formData: FormData) {
+export async function updateBlog(id: string, data: any) {
   try {
-    const res = await apiClient.put(`/media/blogs/${id}`, formData);
+    let payload = data;
+    if (typeof FormData !== "undefined" && data instanceof FormData) {
+      payload = Object.fromEntries(data.entries());
+    }
+    const res = await apiClient.put(`/media/blogs/${id}`, payload);
 
     revalidatePath("/blogs");
+    revalidatePath(`/blogs/${id}`);
     revalidatePath("/");
 
     return { success: true, ...res };

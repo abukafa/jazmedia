@@ -122,6 +122,11 @@ export default function CoverUploader({ value, onChange }: CoverUploaderProps) {
             src={getDirectMediaUrl(value, "image")}
             alt="Cover preview"
             className="w-full h-full object-cover"
+            onError={(e) => {
+              if (!e.currentTarget.src.endsWith("/no-photo.png")) {
+                e.currentTarget.src = "/no-photo.png";
+              }
+            }}
           />
           <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-3">
             <button

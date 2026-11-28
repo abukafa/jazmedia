@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   ChevronLeft,
@@ -14,6 +15,7 @@ import {
   Heart,
   MessageCircle,
   Send,
+  Edit3,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import {
@@ -163,80 +165,149 @@ export default function BlogDetailPage() {
       blog.content.includes("<ul>") ||
       blog.content.includes("<img"));
 
+  const canEdit =
+    session?.user &&
+    (String((session.user as any)?.id) === String(blog?.authorId) ||
+      Number((session.user as any)?.roleNumber ?? (session.user as any)?.role ?? 0) >= 3);
+
+  const authorProfileLink = blog?.teacher_id
+    ? `/teachers/${blog.teacher_id}`
+    : blog?.student_id
+    ? `/students/${blog.student_id}`
+    : blog?.authorId
+    ? `/students/${blog.authorId}`
+    : null;
+
   return (
     <FeedLayout>
       <div className="min-h-screen bg-[#f4f7fb] pb-24 pt-4 px-4 sm:px-6 rounded-2xl md:rounded-3xl shadow-sm">
         {/* Top Header */}
-      <div className="flex items-center justify-between py-2">
-        <button
-          onClick={() => router.back()}
-          className="p-2 -ml-2 rounded-full hover:bg-white/80 text-slate-800 transition-colors cursor-pointer"
-          title="Kembali"
-        >
-          <ChevronLeft className="w-6 h-6" />
-        </button>
+        <div className="flex items-center justify-between py-2">
+          <button
+            onClick={() => router.back()}
+            className="p-2 -ml-2 rounded-full hover:bg-white/80 text-slate-800 transition-colors cursor-pointer"
+            title="Kembali"
+          >
+            <ChevronLeft className="w-6 h-6" />
+          </button>
 
-        <div className="flex items-center gap-1.5">
-          <LinkToBlogs router={router} />
+          <div className="flex items-center gap-2">
+            {canEdit && (
+              <Link
+                href={`/blogs/edit/${blog.slug || blog.id || blog._id}`}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-white/80 hover:bg-white text-blue-600 rounded-full font-bold text-xs transition-colors cursor-pointer shadow-sm border border-slate-200/50"
+                title="Edit Artikel"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Artikel</span>
+              </Link>
+            )}
+            <LinkToBlogs router={router} />
+          </div>
         </div>
-      </div>
 
-      {/* Hero Image Container */}
-      <div className="relative mt-2 h-[260px] sm:h-[280px] rounded-[30px] overflow-hidden bg-slate-900 shadow-lg shadow-slate-300/50 group">
-        <img
-          src={getDirectMediaUrl(blog.image, "image")}
-          alt={blog.title}
-          className="w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+        {/* Hero Image Container */}
+        <div className="relative mt-2 h-[260px] sm:h-[280px] rounded-[30px] overflow-hidden bg-slate-900 shadow-lg shadow-slate-300/50 group">
+          <img
+            src={blog.image ? getDirectMediaUrl(blog.image, "image") : "/no-photo.png"}
+            alt={blog.title}
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              if (!e.currentTarget.src.endsWith("/no-photo.png")) {
+                e.currentTarget.src = "/no-photo.png";
+              }
+            }}
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
 
-        {/* Bottom Hero Overlay */}
-        <div className="absolute bottom-4 left-5 right-5 text-white space-y-1.5">
-          <h1 className="text-lg sm:text-xl font-extrabold leading-snug tracking-tight drop-shadow-md line-clamp-2">
-            {blog.title}
-          </h1>
+          {canEdit && (
+            <Link
+              href={`/blogs/edit/${blog.slug || blog.id || blog._id}`}
+              className="absolute top-4 right-4 z-10 px-3 py-1.5 bg-black/60 hover:bg-black/80 text-white rounded-full backdrop-blur-md text-xs font-bold flex items-center gap-1.5 transition-transform hover:scale-105 shadow-md cursor-pointer"
+              title="Edit Artikel / Ganti Cover"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-blue-400" />
+              <span>Ganti Cover / Edit</span>
+            </Link>
+          )}
 
-          <div className="flex items-center justify-between text-xs text-white/90">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold">
-                {blog.authorName || "Tim Jazmedia"}
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-blue-400" />
-                {blog.readTime || "3 min read"}
-              </span>
-            </div>
+          {/* Bottom Hero Overlay */}
+          <div className="absolute bottom-4 left-5 right-5 text-white space-y-1.5">
+            <h1 className="text-lg sm:text-xl font-extrabold leading-snug tracking-tight drop-shadow-md line-clamp-2">
+              {blog.title}
+            </h1>
 
-            <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-full font-bold">
-              <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              <span>{blog.rating || 4.9}</span>
+            <div className="flex items-center justify-between text-xs text-white/90">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold">
+                  {blog.authorName || "Tim Jazmedia"}
+                </span>
+                <span>•</span>
+                <span className="flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-blue-400" />
+                  {blog.readTime || "3 min read"}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1 bg-white/20 backdrop-blur-md px-2.5 py-0.5 rounded-full font-bold">
+                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                <span>{blog.rating || 4.9}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Main Content Area */}
-      <div className="mt-6 space-y-5 px-1">
-        {/* Author & Share Row */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200/80">
-          <div className="flex items-center gap-3">
-            <Avatar className="w-9 h-9 border-2 border-white shadow-md shadow-blue-500/20 ring-1 ring-slate-100">
-              <AvatarImage src={blog.authorAvatar} alt={blog.authorName} />
-              <AvatarFallback className="bg-blue-600 text-white text-xs font-extrabold">
-                {getInitials(blog.authorName || "Tim Jazmedia")}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <p className="text-xs font-bold text-slate-900">
-                {blog.authorName || "Tim Jazmedia"}
-              </p>
-              <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                <Calendar className="w-3 h-3 inline text-slate-400" />
-                {blog.date || "4 Agustus 2026"}
-              </p>
+        {/* Main Content Area */}
+        <div className="mt-6 space-y-5 px-1">
+          {/* Author & Share Row */}
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200/80">
+            <div className="flex items-center gap-3">
+              {authorProfileLink ? (
+                <Link
+                  href={authorProfileLink}
+                  className="transition-transform hover:scale-105"
+                  title={`Lihat profil ${blog.authorName || "Penulis"}`}
+                >
+                  <Avatar className="w-9 h-9 border-2 border-white shadow-md shadow-blue-500/20 ring-1 ring-slate-100">
+                    <AvatarImage
+                      src={blog.authorAvatar ? getDirectMediaUrl(blog.authorAvatar, "image") : "/no-photo.png"}
+                      alt={blog.authorName}
+                    />
+                    <AvatarFallback className="bg-blue-600 text-white text-xs font-extrabold p-0 overflow-hidden">
+                      <img src="/no-photo.png" alt={blog.authorName} className="w-full h-full object-cover" />
+                    </AvatarFallback>
+                  </Avatar>
+                </Link>
+              ) : (
+                <Avatar className="w-9 h-9 border-2 border-white shadow-md shadow-blue-500/20 ring-1 ring-slate-100">
+                  <AvatarImage
+                    src={blog.authorAvatar ? getDirectMediaUrl(blog.authorAvatar, "image") : "/no-photo.png"}
+                    alt={blog.authorName}
+                  />
+                  <AvatarFallback className="bg-blue-600 text-white text-xs font-extrabold p-0 overflow-hidden">
+                    <img src="/no-photo.png" alt={blog.authorName} className="w-full h-full object-cover" />
+                  </AvatarFallback>
+                </Avatar>
+              )}
+              <div>
+                {authorProfileLink ? (
+                  <Link
+                    href={authorProfileLink}
+                    className="text-xs font-bold text-slate-900 hover:text-blue-600 transition-colors"
+                  >
+                    {blog.authorName || "Tim Jazmedia"}
+                  </Link>
+                ) : (
+                  <p className="text-xs font-bold text-slate-900">
+                    {blog.authorName || "Tim Jazmedia"}
+                  </p>
+                )}
+                <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                  <Calendar className="w-3 h-3 inline text-slate-400" />
+                  {blog.date || "4 Agustus 2026"}
+                </p>
+              </div>
             </div>
-          </div>
 
           <button
             onClick={() => {
@@ -309,38 +380,86 @@ export default function BlogDetailPage() {
 
         {/* Comment List */}
         <div className="space-y-4 pt-2">
-          {comments.map((comment) => (
-            <div key={comment.id} className="flex gap-3">
-              <div className="w-9 h-9 rounded-full bg-slate-100 flex-shrink-0 overflow-hidden flex items-center justify-center text-slate-500 font-bold text-xs">
-                {comment.author.image ? (
-                  <img
-                    src={getDirectMediaUrl(comment.author.image, "image")}
-                    alt={comment.author.name}
-                    className="w-full h-full object-cover"
-                  />
+          {comments.map((comment) => {
+            const author = comment.author || {};
+            const authorName = author.name || "Anonim";
+            const rawAvatar = author.image;
+            const avatarUrl = rawAvatar ? getDirectMediaUrl(rawAvatar, "image") : "";
+            const profileLink = author.student_id
+              ? `/students/${author.student_id}`
+              : author.teacher_id
+              ? `/teachers/${author.teacher_id}`
+              : author.id || author._id
+              ? (author.role === 'mentor' ? `/teachers/${author.id || author._id}` : `/students/${author.id || author._id}`)
+              : null;
+
+            return (
+              <div key={comment.id} className="flex gap-3">
+                {profileLink ? (
+                  <Link
+                    href={profileLink}
+                    className="flex-shrink-0 transition-transform hover:scale-105"
+                    title={`Lihat profil ${authorName}`}
+                  >
+                    <Avatar className="w-9 h-9 border border-slate-200/80 shadow-sm">
+                      {avatarUrl ? (
+                        <AvatarImage src={avatarUrl} alt={authorName} />
+                      ) : null}
+                      <AvatarFallback className="bg-slate-100 text-slate-600 font-bold text-xs p-0 overflow-hidden">
+                        <img
+                          src="/no-photo.png"
+                          alt={authorName}
+                          className="w-full h-full object-cover"
+                        />
+                      </AvatarFallback>
+                    </Avatar>
+                  </Link>
                 ) : (
-                  comment.author.name.charAt(0).toUpperCase()
+                  <Avatar className="w-9 h-9 border border-slate-200/80 shadow-sm flex-shrink-0">
+                    {avatarUrl ? (
+                      <AvatarImage src={avatarUrl} alt={authorName} />
+                    ) : null}
+                    <AvatarFallback className="bg-slate-100 text-slate-600 font-bold text-xs p-0 overflow-hidden">
+                      <img
+                        src="/no-photo.png"
+                        alt={authorName}
+                        className="w-full h-full object-cover"
+                      />
+                    </AvatarFallback>
+                  </Avatar>
                 )}
-              </div>
-              <div className="flex-1 bg-slate-50 rounded-2xl rounded-tl-none p-3.5 border border-slate-100">
-                <div className="flex items-baseline justify-between mb-1">
-                  <span className="text-xs font-bold text-slate-800">
-                    {comment.author.name}
-                  </span>
-                  <span className="text-[10px] font-semibold text-slate-400">
-                    {new Date(comment.createdAt).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
+
+                <div className="flex-1 bg-slate-50 rounded-2xl rounded-tl-none p-3.5 border border-slate-100">
+                  <div className="flex items-baseline justify-between mb-1">
+                    {profileLink ? (
+                      <Link
+                        href={profileLink}
+                        className="text-xs font-bold text-slate-800 hover:text-blue-600 transition-colors"
+                      >
+                        {authorName}
+                      </Link>
+                    ) : (
+                      <span className="text-xs font-bold text-slate-800">
+                        {authorName}
+                      </span>
+                    )}
+                    <span className="text-[10px] font-semibold text-slate-400">
+                      {comment.createdAt
+                        ? new Date(comment.createdAt).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "Baru saja"}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-600 leading-relaxed break-words whitespace-pre-wrap">
+                    {comment.content}
+                  </p>
                 </div>
-                <p className="text-sm text-slate-600 leading-relaxed break-words whitespace-pre-wrap">
-                  {comment.content}
-                </p>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {comments.length === 0 && (
             <p className="text-center text-xs font-semibold text-slate-400 py-4">
@@ -351,17 +470,21 @@ export default function BlogDetailPage() {
 
         {/* Comment Input */}
         <form onSubmit={handleCommentSubmit} className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-blue-100 flex-shrink-0 flex items-center justify-center text-blue-700 font-bold text-xs overflow-hidden">
+          <Avatar className="w-9 h-9 border border-slate-200/80 shadow-sm flex-shrink-0">
             {session?.user?.image ? (
-              <img
+              <AvatarImage
                 src={getDirectMediaUrl(session.user.image, "image")}
+                alt="User"
+              />
+            ) : null}
+            <AvatarFallback className="bg-blue-100 text-blue-700 font-bold text-xs p-0 overflow-hidden">
+              <img
+                src="/no-photo.png"
                 alt="User"
                 className="w-full h-full object-cover"
               />
-            ) : (
-              (session?.user?.name || "U").charAt(0).toUpperCase()
-            )}
-          </div>
+            </AvatarFallback>
+          </Avatar>
           <div className="flex-1 relative">
             <textarea
               value={newComment}

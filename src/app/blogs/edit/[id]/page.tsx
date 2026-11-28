@@ -148,15 +148,16 @@ export default function EditBlogPage() {
         image.trim() ||
         "/no-photo.png";
 
-      const formData = new FormData();
-      formData.append("title", title.trim());
-      formData.append("category", finalCat);
-      formData.append("readTime", readTime || "3 min read");
-      formData.append("excerpt", finalExcerpt);
-      formData.append("image", finalImage);
-      formData.append("content", content);
+      const payload = {
+        title: title.trim(),
+        category: finalCat,
+        readTime: readTime || "3 min read",
+        excerpt: finalExcerpt,
+        image: finalImage,
+        content: content,
+      };
 
-      const result = await updateBlog(id as string, formData);
+      const result = await updateBlog(id as string, payload);
 
       if (!result || !result.success) {
         setErrorMsg(result?.error || "Gagal memperbarui artikel.");
@@ -164,7 +165,7 @@ export default function EditBlogPage() {
         return;
       }
 
-      router.push("/blogs");
+      router.push(`/blogs/${id}`);
       router.refresh();
     } catch (err: any) {
       setErrorMsg("Terjadi kesalahan sistem saat memperbarui artikel.");

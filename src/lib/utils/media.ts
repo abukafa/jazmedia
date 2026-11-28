@@ -34,6 +34,12 @@ export const getDirectMediaUrl = (url: string, mediaType: "image" | "video" | "d
   if (url.startsWith('/storage/')) {
     return `${backendBase}${url}`;
   }
+  if (url.startsWith('storage/')) {
+    return `${backendBase}/${url}`;
+  }
+  if (url.startsWith('avatars/') || url.startsWith('profiles/') || url.startsWith('media/')) {
+    return `${backendBase}/storage/${url}`;
+  }
 
   // Fix invalid http://localhost/storage/ (port 80) or localhost on remote setup
   if (/^https?:\/\/localhost(?::\d+)?\/storage\//.test(url)) {

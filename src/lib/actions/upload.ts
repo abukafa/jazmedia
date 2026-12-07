@@ -115,6 +115,29 @@ export async function deleteFromGDrive(fileId: string) {
   }
 }
 
+export async function trashFromGDrive(fileId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!fileId || !fileId.trim()) {
+      return { success: false, error: "Invalid fileId" };
+    }
+    if (!process.env.GOOGLE_DRIVE_CLIENT_ID) {
+      console.warn("Mock trash enabled because Google Drive credentials are not set.");
+      return { success: true };
+    }
+    const drive = getDriveClient();
+    await drive.files.update({
+      fileId: fileId.trim(),
+      requestBody: { trashed: true },
+      supportsAllDrives: true,
+    });
+    return { success: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`GDrive soft-trash warning for ${fileId}:`, message);
+    return { success: false, error: message || "Gagal memindahkan file ke Trash" };
+  }
+}
+
 export async function uploadProfilePicture(formData: FormData) {
   try {
     const file = formData.get("image") as File;

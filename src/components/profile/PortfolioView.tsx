@@ -671,6 +671,7 @@ export default function PortfolioView({
               {displayedTasks.map((task, index) => {
                 const serializedTask = {
                   id: task._id?.toString() || task.id,
+                  authorUserId: task.authorUserId,
                   caption: task.caption,
                   mediaUrl: task.mediaUrl,
                   mediaUrls: task.mediaUrls || [task.mediaUrl],

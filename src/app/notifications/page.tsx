@@ -364,6 +364,7 @@ function NotificationsContent() {
               {currentOverlayTasks.map((task: any, index: number) => {
                 const serializedTask = {
                   id: task._id.toString(),
+                  authorUserId: task.authorUserId,
                   caption: task.caption,
                   mediaUrl: task.mediaUrl,
                   mediaUrls: task.mediaUrls || [task.mediaUrl],

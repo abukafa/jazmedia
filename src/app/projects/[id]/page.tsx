@@ -234,6 +234,7 @@ export default function ProjectDetailPage() {
                 // Serialize format untuk TaskCard
                 const serializedTask = {
                   id: task._id.toString(),
+                  authorUserId: task.authorUserId,
                   caption: task.caption,
                   mediaUrl: task.mediaUrl,
                   mediaUrls: task.mediaUrls || [task.mediaUrl],

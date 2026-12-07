@@ -23,6 +23,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { motion, AnimatePresence } from "framer-motion";
 import { MediaCarousel } from "./media/MediaCarousel";
+import { EditPostModal, type UpdatedTaskData } from "./EditPostModal";
 import { useSession } from "next-auth/react";
 import { useAlert } from "@/components/providers/AlertProvider";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +32,6 @@ import {
   submitReview,
   addComment,
   getComments,
-  updateTaskCaption,
   deleteTask,
   approveTask,
 } from "@/lib/actions/task";
@@ -50,12 +50,16 @@ import { Label } from "@/components/ui/label";
 
 export interface TaskCardProps {
   id: string;
+  authorUserId?: string | null;
   author: {
     id?: string;
     name: string;
     image: string;
   };
   collaborators?: {
+    id?: string;
+    userId?: string | null;
+    studentId?: string | null;
     name: string;
     image: string;
   }[];
@@ -80,10 +84,12 @@ export interface TaskCardProps {
     title: string;
     managerId?: string;
   };
+  onTaskUpdated?: (updatedTask: UpdatedTaskData | null | undefined) => void;
 }
 
 export function TaskCard({
   id,
+  authorUserId,
   author,
   collaborators = [],
   projectTitle,
@@ -99,6 +105,7 @@ export function TaskCard({
   createdAt,
   status,
   project,
+  onTaskUpdated,
 }: TaskCardProps) {
   const { data: session } = useSession();
   const user = session?.user as any;
@@ -110,13 +117,36 @@ export function TaskCard({
   const [likes, setLikes] = useState(likesCount);
   const [showBigHeart, setShowBigHeart] = useState(false);
 
-  const [isEditing, setIsEditing] = useState(false);
-  const [editedCaption, setEditedCaption] = useState(caption || "");
-  const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
-  const isAuthor = user?.id === author.id;
-  const isProjectManager = project?.managerId && project.managerId === user?.id;
+  // Optimistic local override for instant UI update across all TaskCard consumers
+  const [editedOverride, setEditedOverride] = useState<UpdatedTaskData | null>(null);
+
+  const localCaption = editedOverride?.caption ?? (caption || "");
+  const localMediaUrls =
+    editedOverride?.mediaUrls && editedOverride.mediaUrls.length > 0
+      ? editedOverride.mediaUrls
+      : editedOverride?.mediaUrl
+        ? [editedOverride.mediaUrl]
+        : mediaUrls && mediaUrls.length > 0
+          ? mediaUrls
+          : mediaUrl
+            ? [mediaUrl]
+            : [];
+  const localProjectTitle = editedOverride?.projectTitle ?? projectTitle;
+  const localProject = editedOverride?.project ?? project;
+  const localCollaborators = editedOverride?.collaborators ?? collaborators;
+
+  const isAuthor = Boolean(
+    user?.id &&
+      ((authorUserId && String(user.id) === String(authorUserId)) ||
+        (author?.id && String(user.id) === String(author.id)))
+  );
+  const isProjectManager = Boolean(
+    localProject?.managerId && String(localProject.managerId) === String(user?.id)
+  );
   const isAdmin = user?.role === "admin";
+  const canEditPost = isAuthor || isAdmin;
 
   useEffect(() => {
     setLikes(likesCount);
@@ -145,10 +175,10 @@ export function TaskCard({
 
   const [showMenu, setShowMenu] = useState(false);
 
-  const rawUrls = mediaUrls && mediaUrls.length > 0 ? mediaUrls : (mediaUrl ? [mediaUrl] : []);
-  const urls = rawUrls.filter(
+  const urls = localMediaUrls.filter(
     (u): u is string => typeof u === "string" && u.trim().length > 0,
   );
+  const safeActiveSlide = activeSlide >= urls.length ? 0 : activeSlide;
 
   const {
     data: comments = [],
@@ -164,8 +194,8 @@ export function TaskCard({
   });
 
   const getDisplayNames = () => {
-    if (!collaborators || collaborators.length === 0) return author.name;
-    const names = [author.name, ...collaborators.map((c) => c.name)];
+    if (!localCollaborators || localCollaborators.length === 0) return author.name;
+    const names = [author.name, ...localCollaborators.map((c) => c.name)];
     if (names.length <= 2) {
       return names.slice(0, -1).join(", ") + " dan " + names[names.length - 1];
     }
@@ -223,8 +253,8 @@ export function TaskCard({
     if (navigator.share) {
       navigator
         .share({
-          title: projectTitle,
-          text: caption,
+          title: localProjectTitle,
+          text: localCaption,
           url: window.location.href,
         })
         .catch(console.error);
@@ -268,23 +298,18 @@ export function TaskCard({
     },
   });
 
-  const handleEditSubmit = async () => {
-    if (!editedCaption.trim() || editedCaption === (caption || "")) {
-      setIsEditing(false);
-      return;
+  const handlePostUpdated = (updatedTask: UpdatedTaskData | null | undefined) => {
+    if (updatedTask) {
+      setEditedOverride(updatedTask);
+      setActiveSlide(0);
+      if (updatedTask.status) {
+        setLocalStatus(updatedTask.status);
+      }
     }
-    setIsSubmittingEdit(true);
-    const res = await updateTaskCaption(id, editedCaption);
-    setIsSubmittingEdit(false);
-    if (res.success) {
-      setIsEditing(false);
-      queryClient.invalidateQueries({ queryKey: ["tasks"] });
-    } else {
-      showAlert({
-        message: "Gagal mengedit caption: " + res.error,
-        type: "error",
-      });
-    }
+    queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    queryClient.invalidateQueries({ queryKey: ["home", "bestTasks"] });
+    onTaskUpdated?.(updatedTask);
+    showAlert({ message: "Postingan berhasil diperbarui", type: "success" });
   };
 
   const approveMutation = useMutation({
@@ -363,7 +388,7 @@ export function TaskCard({
 
   const [isExpanded, setIsExpanded] = useState(false);
   const maxLength = 100;
-  const safeCaption = caption || "";
+  const safeCaption = localCaption || "";
   const shouldTruncate = safeCaption.length > maxLength;
   const displayedCaption =
     isExpanded || !shouldTruncate
@@ -381,7 +406,7 @@ export function TaskCard({
               <AvatarImage src={author?.image} alt={author?.name || "Author"} />
               <AvatarFallback>{getInitials(author?.name)}</AvatarFallback>
             </Avatar>
-            {collaborators.slice(0, 2).map((collab, i) => (
+            {localCollaborators.slice(0, 2).map((collab, i) => (
               <Avatar
                 key={i}
                 className={`h-10 w-10 border-2 border-white shadow-sm ring-1 ring-slate-100 relative ${
@@ -398,12 +423,12 @@ export function TaskCard({
               {getDisplayNames()}
             </p>
             <p className="text-xs text-slate-500 mt-1 font-medium truncate">
-              {projectTitle} • {timeAgo}
+              {localProjectTitle} • {timeAgo}
             </p>
           </div>
 
           {/* Menu Dropdown */}
-          {(isMentor || isAuthor || isAdmin || (localStatus === "reviewed" && isProjectManager)) && (
+          {(isMentor || canEditPost || (localStatus === "reviewed" && isProjectManager)) && (
             <div className="relative ml-2">
               <button
                 onClick={() => setShowMenu(!showMenu)}
@@ -465,15 +490,15 @@ export function TaskCard({
                       </button>
                     )}
 
-                    {isAuthor && (
+                    {canEditPost && (
                       <button
                         onClick={() => {
-                          setIsEditing(true);
+                          setIsEditModalOpen(true);
                           setShowMenu(false);
                         }}
                         className="w-full text-left px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2"
                       >
-                        <Edit3 className="w-4 h-4 text-blue-500" /> Edit Caption
+                        <Edit3 className="w-4 h-4 text-blue-500" /> Edit Postingan
                       </button>
                     )}
 
@@ -513,9 +538,10 @@ export function TaskCard({
               className={`w-full h-full ${localStatus === "rejected" ? "grayscale opacity-90" : ""}`}
             >
               <MediaCarousel
+                key={urls.join("|")}
                 urls={urls}
                 mediaType={mediaType}
-                activeSlide={activeSlide}
+                activeSlide={safeActiveSlide}
                 onActiveSlideChange={setActiveSlide}
               />
             </div>
@@ -615,50 +641,17 @@ export function TaskCard({
 
           <div className="text-sm text-slate-800 leading-relaxed">
             <span className="font-bold mr-2 text-slate-900">{author.name}</span>
-            {isEditing ? (
-              <div className="mt-2 space-y-2">
-                <Textarea
-                  value={editedCaption}
-                  onChange={(e) => setEditedCaption(e.target.value)}
-                  className="w-full min-h-[80px] text-sm resize-none"
-                  autoFocus
-                />
-                <div className="flex gap-2 justify-end">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setIsEditing(false);
-                      setEditedCaption(caption);
-                    }}
-                    disabled={isSubmittingEdit}
-                    className="h-7 text-xs"
-                  >
-                    Batal
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleEditSubmit}
-                    disabled={isSubmittingEdit}
-                    className="h-7 text-xs bg-blue-600 hover:bg-blue-700"
-                  >
-                    {isSubmittingEdit ? "Menyimpan..." : "Simpan"}
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <span>
-                {displayedCaption}
-                {shouldTruncate && (
-                  <button
-                    onClick={() => setIsExpanded(!isExpanded)}
-                    className="text-blue-400 font-semibold ml-1 hover:underline focus:outline-none"
-                  >
-                    {isExpanded ? "less" : "read more"}
-                  </button>
-                )}
-              </span>
-            )}
+            <span>
+              {displayedCaption}
+              {shouldTruncate && (
+                <button
+                  onClick={() => setIsExpanded(!isExpanded)}
+                  className="text-blue-400 font-semibold ml-1 hover:underline focus:outline-none"
+                >
+                  {isExpanded ? "less" : "read more"}
+                </button>
+              )}
+            </span>
           </div>
         </CardContent>
 
@@ -869,6 +862,27 @@ export function TaskCard({
         </DialogContent>
       </Dialog>
 
+      {/* Edit Post Modal (lazy mounted when opened) */}
+      {isEditModalOpen && (
+        <EditPostModal
+          open={isEditModalOpen}
+          onOpenChange={setIsEditModalOpen}
+          task={{
+            id,
+            caption: localCaption,
+            mediaType,
+            mediaUrls: urls,
+            status: localStatus,
+            projectTitle: localProjectTitle,
+            project: localProject,
+            collaborators: localCollaborators,
+            review: localReview,
+          }}
+          isAdmin={isAdmin}
+          onSaved={handlePostUpdated}
+        />
+      )}
+
       {/* Fullscreen Modal */}
       <AnimatePresence>
         {isFullscreen && urls.length > 0 && (
@@ -887,9 +901,10 @@ export function TaskCard({
 
             <div className="flex-1 w-full h-full flex flex-col justify-center items-center relative">
               <MediaCarousel
+                key={`fs-${urls.join("|")}`}
                 urls={urls}
                 mediaType={mediaType}
-                activeSlide={activeSlide}
+                activeSlide={safeActiveSlide}
                 onActiveSlideChange={setActiveSlide}
                 isFs={true}
               />
